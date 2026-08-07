@@ -1,0 +1,22 @@
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Secrets
+.env
+
+# Session data
+*.csv
+
+# OS
+.DS_Store
+Thumbs.db

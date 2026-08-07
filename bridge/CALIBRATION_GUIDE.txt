@@ -1,0 +1,32 @@
+# Calibration Session — Quick Reference
+# RepTracker v2 (new ESP32)
+
+## Setup (do once)
+1. pip install bleak          ← if not already installed
+2. Power on ESP32 in enclosure
+3. Confirm LED is RED (idle state)
+
+## Per-exercise flow
+1. python ble_logger.py
+2. Type exercise name: CURL / BENCH / ROW / LATERAL / SQUAT / TRICEP
+3. Wait for "Connected" message
+4. Hold wrist STILL for 3 seconds (calibration window)
+5. Do 2 sets of 15 reps, controlled pace
+6. Ctrl+C after each set → run ble_logger.py again for set 2
+7. Repeat for all 6 exercises
+
+## After all sessions
+python analyzer.py
+→ Outputs exact firmware config lines for all exercises
+
+## Update firmware
+Paste the ExerciseConfig[] lines into esp32_rep_tracker.ino
+Flash to ESP32 (USB just for flashing, then wireless again)
+
+## Exercises & which axis to expect
+CURL        → Y axis (forearm rotation)
+BENCH       → Z axis (up/down press)
+ROW         → Y or Z axis (pull)
+LATERAL     → X axis (abduction)
+SQUAT       → Z axis (vertical)
+TRICEP      → Y axis (extension)
