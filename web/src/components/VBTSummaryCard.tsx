@@ -1,11 +1,11 @@
 /**
- * VBTSummaryCard — on-demand velocity-based training analysis.
+ * VBTSummaryCard: on-demand velocity-based training analysis.
  *
  * States:
- *   idle    — shows "ANALYZE SET" button
- *   loading — pulsing "ANALYZING…" label (same card footprint)
- *   done    — expands to show stimulus class, velocity loss, RIR, coaching note
- *   error   — muted inline message, user can still proceed
+ *   idle: shows "ANALYZE SET" button
+ *   loading: pulsing "ANALYZING..." label (same card footprint)
+ *   done: expands to show stimulus class, velocity loss, RIR, coaching note
+ *   error: muted inline message, user can still proceed
  */
 
 import React, { useEffect, useRef } from 'react';
@@ -17,13 +17,13 @@ import { colors, fonts } from '../theme';
 import { useResponsive } from '../theme/responsive';
 import type { VBTAnalysis } from '../lib/protocol';
 
-// ── Stimulus class → theme color mapping ─────────────────────────────
-// Maps to existing theme tokens only — no new colors introduced.
+// Stimulus class to theme color mapping
+// Maps to existing theme tokens only, no new colors introduced.
 const STIMULUS_COLOR: Record<VBTAnalysis['stimulus_class'], string> = {
-  strength:    '#60A5FA',           // blue  — power / low fatigue
-  hypertrophy: colors.accent,       // amber — sweet spot
-  endurance:   colors.accent2,      // green — metabolic
-  failure:     '#EF4444',           // red   — already in sidebar status dot
+  strength:    '#60A5FA',           // blue, power and low fatigue
+  hypertrophy: colors.accent,       // amber, sweet spot
+  endurance:   colors.accent2,      // green, metabolic
+  failure:     '#EF4444',           // red, already in sidebar status dot
 };
 
 const STIMULUS_LABEL: Record<VBTAnalysis['stimulus_class'], string> = {
@@ -33,7 +33,7 @@ const STIMULUS_LABEL: Record<VBTAnalysis['stimulus_class'], string> = {
   failure:     'FAILURE',
 };
 
-// ── Props ─────────────────────────────────────────────────────────────
+// Props
 interface Props {
   status:    'idle' | 'loading' | 'done' | 'error';
   analysis:  VBTAnalysis | null;
@@ -41,12 +41,12 @@ interface Props {
   onAnalyze: () => void;
 }
 
-// ── Component ─────────────────────────────────────────────────────────
+// Component
 export function VBTSummaryCard({ status, analysis, error, onAnalyze }: Props) {
   const r     = useResponsive();
   const pulse = useRef(new Animated.Value(1)).current;
 
-  // Pulse animation while loading — reuse same Animated pattern as RepCounter
+  // Pulse animation while loading, reuses same Animated pattern as RepCounter
   useEffect(() => {
     if (status !== 'loading') {
       pulse.setValue(1);
@@ -147,7 +147,7 @@ const styles = StyleSheet.create({
     borderColor:     colors.border,
     borderRadius:    8,
   },
-  // ── Idle ────────────────────────────────────────────────────────────
+  // Idle
   analyzeBtn: {
     borderWidth:  1,
     borderColor:  colors.steel,
@@ -160,21 +160,21 @@ const styles = StyleSheet.create({
     letterSpacing: 3,
     color:         colors.steel,
   },
-  // ── Loading ─────────────────────────────────────────────────────────
+  // Loading
   loadingText: {
     fontFamily:    fonts.mono,
     letterSpacing: 3,
     color:         colors.steel,
     paddingVertical: 8,
   },
-  // ── Error ───────────────────────────────────────────────────────────
+  // Error
   errorText: {
     fontFamily:    fonts.mono,
     letterSpacing: 1,
     color:         colors.steel,
     paddingVertical: 8,
   },
-  // ── Done ────────────────────────────────────────────────────────────
+  // Done
   result: {},
   resultRow: {
     flexDirection: 'row',

@@ -1,5 +1,5 @@
 /**
- * useWorkoutState — active workout session state.
+ * useWorkoutState: active workout session state.
  * Tracks sets accumulated during a workout and prepares data for SQLite write.
  */
 

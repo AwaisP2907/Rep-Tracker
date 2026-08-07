@@ -2,8 +2,8 @@ export const colors = {
   bg:       '#0a1929',   // darkest background
   bg2:      '#0C2340',   // sidebar background
   bg3:      '#0d2137',   // slightly lighter surface
-  accent:   '#FAC775',   // amber — primary accent
-  accent2:  '#2A9E75',   // green — used for "connected" status only
+  accent:   '#FAC775',   // amber, primary accent
+  accent2:  '#2A9E75',   // green, used for "connected" status only
   steel:    'rgba(255,255,255,0.35)',
   steelDk:  'rgba(255,255,255,0.85)',
   white:    '#FFFFFF',

@@ -1,5 +1,5 @@
 /**
- * CutCornerCardMeasured — single bottom-right corner clipped at ~11px.
+ * CutCornerCardMeasured: single bottom-right corner clipped at ~11px.
  * Uses onLayout + react-native-svg Polygon for the border.
  */
 

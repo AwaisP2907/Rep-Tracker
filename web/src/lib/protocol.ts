@@ -1,5 +1,5 @@
 /**
- * BLE protocol parser — transport-agnostic.
+ * BLE protocol parser, transport-agnostic.
  *
  * Parses messages from the ESP32 RepTracker firmware.
  *
@@ -14,14 +14,14 @@
  *   STATUS:BLE client connected
  */
 
-// ── Parsed message union ─────────────────────────────────────────────
+// Parsed message union
 export type ParsedMessage =
   | { type: 'rep';    count: number; peak: number; axis: string; duration: number; repType: string }
   | { type: 'imu';    gx: number; gy: number; gz: number }
   | { type: 'status'; message: string; reps?: number }
   | { type: 'unknown' };
 
-// ── VBT analysis result (returned by bridge POST /analyze_set) ───────
+// VBT analysis result (returned by bridge POST /analyze_set)
 export interface VBTAnalysis {
   estimated_rir:    number;
   stimulus_class:   'strength' | 'hypertrophy' | 'endurance' | 'failure';
@@ -29,7 +29,7 @@ export interface VBTAnalysis {
   coaching_note:    string;
 }
 
-// Kept for useBluetooth.web.ts compatibility — do not remove.
+// Kept for useBluetooth.web.ts compatibility. Do not remove.
 export interface RepEvent {
   rep:  number;
   pk:   number;
@@ -41,7 +41,7 @@ export interface StreamFrame {
   gz: number;
 }
 
-// ── Parser ───────────────────────────────────────────────────────────
+// Parser
 export function parseMessage(raw: string): ParsedMessage {
   const line = raw.trim();
   if (!line) return { type: 'unknown' };

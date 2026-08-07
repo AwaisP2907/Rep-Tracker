@@ -34,7 +34,7 @@ async function migrate(db: SQLite.SQLiteDatabase) {
     );
   `);
 
-  // Add new columns for existing DBs — SQLite errors if column already exists,
+  // Add new columns for existing DBs. SQLite errors if column already exists,
   // so each ALTER is wrapped in its own try/catch.
   for (const sql of [
     'ALTER TABLE sets ADD COLUMN weight_kg REAL',
@@ -45,7 +45,7 @@ async function migrate(db: SQLite.SQLiteDatabase) {
   }
 }
 
-// ── Workouts ─────────────────────────────────────────────────────────
+// Workouts
 
 export async function createWorkout(date: string): Promise<number> {
   const db = await getDb();
@@ -91,7 +91,7 @@ export async function getAllWorkouts(): Promise<WorkoutRow[]> {
   );
 }
 
-// ── Sets ──────────────────────────────────────────────────────────────
+// Sets
 
 export interface SetRow {
   id: number;
@@ -150,7 +150,7 @@ export async function getSetsForWorkout(workoutId: number): Promise<SetRow[]> {
   );
 }
 
-// ── Aggregates ────────────────────────────────────────────────────────
+// Aggregates
 
 export interface TodayStats {
   todaySets: number;

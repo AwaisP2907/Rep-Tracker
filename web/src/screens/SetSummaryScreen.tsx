@@ -79,14 +79,14 @@ export function SetSummaryScreen({
         <Text style={[styles.setNum, { fontSize: r.fs.caption }]}>SET {setNumber}</Text>
       </View>
 
-      {/* Existing stats — unchanged */}
+      {/* Existing stats, unchanged */}
       <View style={[styles.statsRow, { gap: r.card.gap, marginBottom: r.sp.lg }]}>
         <MetricCard value={reps.toString()}     label="REPS"        r={r} />
         <MetricCard value={peakVel.toFixed(1)}  label="PEAK °/s"    r={r} />
         <MetricCard value={avgRange.toFixed(1)} label="AVG RANGE °" r={r} />
       </View>
 
-      {/* VBT analysis card — slots in below stats */}
+      {/* VBT analysis card, slots in below stats */}
       <View style={{ marginBottom: r.sp.lg }}>
         <VBTSummaryCard
           status={vbtStatus}
@@ -116,7 +116,7 @@ export function SetSummaryScreen({
         />
       )}
 
-      {/* Actions — stay at bottom, unchanged */}
+      {/* Actions, stay at bottom, unchanged */}
       <View style={[styles.actions, { gap: r.card.gap, marginTop: r.sp.xl }]}>
         <TouchableOpacity
           style={[styles.nextBtn, { paddingVertical: r.btn.py }]}

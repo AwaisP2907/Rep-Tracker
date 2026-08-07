@@ -1,5 +1,5 @@
 /**
- * useBluetooth — web platform override.
+ * useBluetooth: web platform override.
  *
  * Connects to the Python BLE bridge at ws://localhost:9765.
  * The bridge receives BLE notifications from the ESP32 and forwards them
@@ -8,14 +8,14 @@
  * Architecture:
  *   ESP32 → BLE → ble_bridge.py → WebSocket → this hook → React state
  *
- * No mock data. axisBuffer is only populated from real IMU messages.
- * If the bridge isn't running the graph shows nothing — that is correct.
+ * No mock data. The axisBuffer is only populated from real IMU messages.
+ * If the bridge isn't running, the graph shows nothing. That is correct.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RepEvent, StreamFrame } from '../lib/protocol';
 
-// ── Public types (must match useBluetooth.ts exactly) ───────────────
+// Public types (must match useBluetooth.ts exactly)
 export type ConnectionStatus =
   | 'disconnected'
   | 'scanning'
@@ -38,7 +38,7 @@ export interface BluetoothState {
   resetSet:      () => void;
 }
 
-// ── Constants ────────────────────────────────────────────────────────
+// Constants
 const WS_URL          = 'ws://localhost:9765';
 const IMU_BUFFER_SIZE = 100;  // samples kept (~1s at 100Hz)
 const PEAK_WINDOW     = 5;    // last N peaks to smooth avgRange display
@@ -47,7 +47,7 @@ const PEAK_WINDOW     = 5;    // last N peaks to smooth avgRange display
 // Ignoring rep events for this window closes that gap.
 const SET_START_GUARD = 2000;
 
-// ── Hook ─────────────────────────────────────────────────────────────
+// Hook
 export function useBluetooth(
   _onRepConfirmed?: (rep: RepEvent) => void,
   _onStream?:       (frame: StreamFrame) => void,
@@ -65,7 +65,7 @@ export function useBluetooth(
   const [lastRep,       setLastRep]       = useState<RepEvent | null>(null);
   const [statusMessage, setStatusMessage] = useState('');
 
-  // ── Shared state reset ────────────────────────────────────────────
+  // Shared state reset
   function clearSessionState() {
     setRepCount(0);
     setPeakVel(0);
@@ -76,7 +76,7 @@ export function useBluetooth(
     allSetPeaks.current = [];
   }
 
-  // ── REP handler ───────────────────────────────────────────────────
+  // REP handler
   function handleRep(msg: {
     count: number; peak: number; axis: string; duration: number; repType: string;
   }) {
@@ -97,7 +97,7 @@ export function useBluetooth(
     _onRepConfirmed?.(repEvent);
   }
 
-  // ── IMU handler ───────────────────────────────────────────────────
+  // IMU handler
   function handleImu(msg: { gx: number; gy: number; gz: number }) {
     setAxisBuffer(prev => {
       const next = [...prev, msg.gz];
@@ -108,7 +108,7 @@ export function useBluetooth(
     _onStream?.({ gx: msg.gx, gy: msg.gy, gz: msg.gz });
   }
 
-  // ── Tear down a WebSocket cleanly ─────────────────────────────────
+  // Tear down a WebSocket cleanly
   // Nulls out all handlers BEFORE closing so onclose doesn't fire
   // spuriously when we intentionally replace the connection.
   function teardownWS(ws: WebSocket) {
@@ -119,7 +119,7 @@ export function useBluetooth(
     ws.close();
   }
 
-  // ── WebSocket connect ─────────────────────────────────────────────
+  // WebSocket connect
   const connect = useCallback(() => {
     if (wsRef.current) {
       teardownWS(wsRef.current);
@@ -130,7 +130,7 @@ export function useBluetooth(
     const ws = new WebSocket(WS_URL);
     wsRef.current = ws;
 
-    // Give the bridge 3 seconds to accept — revert to disconnected if unavailable
+    // Give the bridge 3 seconds to accept, then revert to disconnected if unavailable
     const fallbackTimer = setTimeout(() => {
       if (ws.readyState !== WebSocket.OPEN) {
         teardownWS(ws);
@@ -143,7 +143,7 @@ export function useBluetooth(
       clearTimeout(fallbackTimer);
       clearSessionState();
       setStatus('connecting'); // stay connecting until ESP32 confirms
-      console.log('[WS] Bridge open at', WS_URL, '— waiting for ESP32…');
+      console.log('[WS] Bridge open at', WS_URL, ', waiting for ESP32...');
     };
 
     ws.onmessage = (event: MessageEvent) => {
@@ -187,7 +187,7 @@ export function useBluetooth(
     };
   }, []);
 
-  // ── WebSocket disconnect ──────────────────────────────────────────
+  // WebSocket disconnect
   const disconnect = useCallback(() => {
     if (wsRef.current) {
       teardownWS(wsRef.current);
@@ -196,7 +196,7 @@ export function useBluetooth(
     setStatus('disconnected');
   }, []);
 
-  // ── Cleanup on unmount ────────────────────────────────────────────
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (wsRef.current) {
@@ -206,7 +206,7 @@ export function useBluetooth(
     };
   }, []);
 
-  // ── No-ops (ESP32 doesn't accept write commands yet) ──────────────
+  // No-ops (ESP32 doesn't accept write commands yet)
   const sendExercise = useCallback((_key: string) => {}, []);
 
   const resetSet = useCallback(() => {

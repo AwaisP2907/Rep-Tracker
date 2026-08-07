@@ -1,10 +1,9 @@
 """
-ble_logger.py — BLE Rep Tracker Logger (replaces logger.py)
-─────────────────────────────────────────────────────────────────────
+ble_logger.py: BLE Rep Tracker Logger (replaces logger.py)
 Connects to the ESP32 over Bluetooth, captures IMU + rep data,
 and saves it to a CSV file for threshold analysis with analyzer.py.
 
-No USB cable needed — works wirelessly while you do reps.
+No USB cable needed. Works wirelessly while you do reps.
 
 HOW TO USE:
   1. Make sure ESP32 is powered and advertising as "RepTracker"
@@ -19,7 +18,6 @@ REQUIREMENTS:
 
 OUTPUT:
   session_CURL_20260423_143022.csv  (one file per run)
-─────────────────────────────────────────────────────────────────────
 """
 
 import asyncio
@@ -34,13 +32,13 @@ except ImportError:
     print("ERROR: bleak not installed. Run: pip install bleak")
     sys.exit(1)
 
-# ── BLE UUIDs (must match firmware exactly) ───────────────────────────
+# BLE UUIDs (must match firmware exactly)
 SERVICE_UUID  = "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
 REP_UUID      = "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"
 IMU_UUID      = "6E400004-B5A3-F393-E0A9-E50E24DCCA9E"
 DEVICE_NAME   = "RepTracker"
 
-# ── Globals (written from BLE callbacks, read from main loop) ─────────
+# Globals (written from BLE callbacks, read from main loop)
 csv_writer    = None
 csv_file      = None
 rep_count     = 0
@@ -48,9 +46,7 @@ sample_count  = 0
 exercise_name = ""
 session_start = None
 
-# ─────────────────────────────────────────────────────────────────────
 # BLE notification handlers
-# ─────────────────────────────────────────────────────────────────────
 
 def handle_imu(sender, data: bytearray):
     """Called for every IMU sample (~100 Hz). Parses and writes to CSV."""
@@ -96,7 +92,7 @@ def handle_imu(sender, data: bytearray):
 
         # Print a dot every 100 samples so the user knows data is flowing
         if sample_count % 100 == 0:
-            print(f"  ● {sample_count} samples captured  |  {rep_count} reps detected", end="\r")
+            print(f"  {sample_count} samples captured, {rep_count} reps detected", end="\r")
 
     except Exception as e:
         # Silently skip malformed lines
@@ -141,28 +137,26 @@ def handle_rep(sender, data: bytearray):
             "notes":        ""
         })
 
-        print(f"\n  ✓ REP {rep_count} detected — peak {peak} °/s on {axis}-axis ({rep_type})")
+        print(f"\n  REP {rep_count} detected. Peak {peak} deg/s on {axis}-axis ({rep_type})")
 
     except Exception as e:
         pass
 
 
-# ─────────────────────────────────────────────────────────────────────
 # Main async flow
-# ─────────────────────────────────────────────────────────────────────
 
 async def run():
     global csv_writer, csv_file, rep_count, sample_count, exercise_name, session_start
 
-    # ── Get exercise name ─────────────────────────────────────────────
-    print("\n══════════════════════════════════════════")
+    # Get exercise name
+    print("\n----------------------------------------")
     print("  BLE Rep Tracker Logger")
-    print("══════════════════════════════════════════")
+    print("----------------------------------------")
     exercise_name = input("  Exercise name (e.g. CURL, BENCH, ROW): ").strip().upper()
     if not exercise_name:
         exercise_name = "UNKNOWN"
 
-    # ── Build output filename ─────────────────────────────────────────
+    # Build output filename
     timestamp  = datetime.now().strftime("%Y%m%d_%H%M%S")
     filename   = f"session_{exercise_name}_{timestamp}.csv"
     fieldnames = [
@@ -178,23 +172,21 @@ async def run():
 
     print(f"\n  Saving to: {filename}")
 
-    # ── Scan for ESP32 ────────────────────────────────────────────────
+    # Scan for ESP32
     print(f"\n  Scanning for '{DEVICE_NAME}'...")
     device = None
     while device is None:
         device = await BleakScanner.find_device_by_name(DEVICE_NAME, timeout=8.0)
         if device is None:
-            print(f"  ⚠  Not found — is the ESP32 powered? Retrying...")
+            print(f"  Not found. Is the ESP32 powered? Retrying...")
 
-    print(f"  ✓ Found: {device.name}  [{device.address}]")
+    print(f"  Found: {device.name}  [{device.address}]")
 
-    # ── Connect and subscribe ─────────────────────────────────────────
+    # Connect and subscribe
     async with BleakClient(device) as client:
-        print(f"  ✓ Connected\n")
-        print("  ┌────────────────────────────────────────┐")
-        print("  │  Hold the sensor COMPLETELY STILL      │")
-        print("  │  for 3 seconds while it calibrates...  │")
-        print("  └────────────────────────────────────────┘")
+        print(f"  Connected\n")
+        print("  Hold the sensor COMPLETELY STILL")
+        print("  for 3 seconds while it calibrates...")
 
         session_start = datetime.now()
         rep_count     = 0
@@ -204,7 +196,7 @@ async def run():
         await client.start_notify(IMU_UUID, handle_imu)
         await client.start_notify(REP_UUID, handle_rep)
 
-        print("\n  Capturing data — press Ctrl+C when set is done\n")
+        print("\n  Capturing data. Press Ctrl+C when set is done\n")
 
         try:
             # Keep alive until user interrupts
@@ -216,22 +208,21 @@ async def run():
             await client.stop_notify(IMU_UUID)
             await client.stop_notify(REP_UUID)
 
-    # ── Close and summarise ───────────────────────────────────────────
+    # Close and summarise
     csv_file.close()
     duration_s = (datetime.now() - session_start).total_seconds()
 
-    print(f"\n\n══════════════════════════════════════════")
+    print(f"\n\n----------------------------------------")
     print(f"  Session complete")
     print(f"  Exercise   : {exercise_name}")
     print(f"  Duration   : {duration_s:.0f}s")
     print(f"  Samples    : {sample_count}")
     print(f"  Reps counted: {rep_count}")
     print(f"  Saved to   : {filename}")
-    print(f"══════════════════════════════════════════")
+    print(f"----------------------------------------")
     print(f"\n  Next: python analyzer.py {filename}\n")
 
 
-# ─────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     try:
         asyncio.run(run())

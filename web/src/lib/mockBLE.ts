@@ -1,5 +1,5 @@
 /**
- * mockBLE — simulates realistic gyroscope streaming and rep events.
+ * mockBLE: simulates realistic gyroscope streaming and rep events.
  *
  * Produces sinusoidal axis data at 5Hz with a rep event every ~8s.
  * Used by useBluetooth stub so all screen components receive live-looking

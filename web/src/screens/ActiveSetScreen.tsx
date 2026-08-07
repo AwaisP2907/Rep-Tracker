@@ -89,7 +89,7 @@ export function ActiveSetScreen({
       {/* Signal lost banner */}
       {bleStatus === 'lost' && (
         <View style={[styles.signalLostBanner, { marginBottom: r.sp.sm }]}>
-          <Text style={[styles.signalLostText, { fontSize: r.fs.caption }]}>SIGNAL LOST — RECONNECTING</Text>
+          <Text style={[styles.signalLostText, { fontSize: r.fs.caption }]}>SIGNAL LOST, RECONNECTING</Text>
         </View>
       )}
 

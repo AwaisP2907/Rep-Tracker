@@ -1,8 +1,8 @@
 /**
- * MODULAR Rep Tracker — Root (Web Shell)
+ * MODULAR Rep Tracker: Root (Web Shell)
  *
  * Layout: persistent sidebar (220px) + main column (TopBar + full-width content).
- * Navigation is handled via useState<AppView> — no React Navigation.
+ * Navigation is handled via useState<AppView>, not React Navigation.
  * Typography and spacing scale with viewport via useResponsive().
  */
 
@@ -33,7 +33,7 @@ import type { ExerciseKey }     from './src/lib/exercises';
 import { colors, fonts }        from './src/theme';
 import { useResponsive }        from './src/theme/responsive';
 
-// ── View type ────────────────────────────────────────────────────────
+// View type
 export type AppView =
   | 'dashboard'
   | 'exerciseSelect'
@@ -42,7 +42,7 @@ export type AppView =
   | 'workoutSummary'
   | 'history';
 
-// ── Sidebar ──────────────────────────────────────────────────────────
+// Sidebar
 function Sidebar({
   activeView,
   onNavigate,
@@ -213,7 +213,7 @@ const sidebar = StyleSheet.create({
   },
 });
 
-// ── TopBar ───────────────────────────────────────────────────────────
+// TopBar
 function TopBar({
   activeView,
   bleStatus,
@@ -278,7 +278,6 @@ const topbar = StyleSheet.create({
   },
 });
 
-// ═══════════════════════════════════════════════════════════════════
 export default function App() {
   const [fontsLoaded] = useFonts({
     Orbitron_400Regular,
@@ -301,7 +300,7 @@ export default function App() {
   const workout = useWorkoutState();
   const ble     = useBluetooth();
 
-  // ── Stable refs so the status effect always reads current values ──
+  // Stable refs so the status effect always reads current values
   const activeExKeyRef      = useRef(activeExKey);
   activeExKeyRef.current    = activeExKey;
   const activeViewRef       = useRef(activeView);
@@ -313,7 +312,7 @@ export default function App() {
   const bleResetSetRef      = useRef(ble.resetSet);
   bleResetSetRef.current    = ble.resetSet;
 
-  // ── Physical-button STATUS events drive navigation ────────────────
+  // Physical-button STATUS events drive navigation
   useEffect(() => {
     const m = ble.statusMessage;
     if (!m) return;

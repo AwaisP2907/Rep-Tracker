@@ -1,18 +1,17 @@
 """
-analyzer.py — Rep Tracker Threshold Analyzer (batch mode)
-─────────────────────────────────────────────────────────────────────
+analyzer.py: Rep Tracker Threshold Analyzer (batch mode)
+
 Reads all session_*.csv files in the current folder, groups them
 by exercise, and outputs the exact ExerciseConfig lines to paste
 into your firmware.
 
 HOW TO USE:
-  python analyzer.py              ← processes all CSVs in folder
-  python analyzer.py CURL         ← only analyze CURL sessions
-  python analyzer.py session_CURL_20260423_143022.csv  ← single file
+  python analyzer.py              processes all CSVs in folder
+  python analyzer.py CURL         only analyze CURL sessions
+  python analyzer.py session_CURL_20260423_143022.csv  single file
 
 WHAT IT OUTPUTS:
   One firmware config line per exercise, ready to paste in.
-─────────────────────────────────────────────────────────────────────
 """
 
 import csv
@@ -26,7 +25,6 @@ from collections import defaultdict
 MIN_REPS = 5
 MIN_SAMPLES = 200
 
-# ─────────────────────────────────────────────────────────────────────
 
 def load_session(filepath):
     """Load a CSV and return (raw_rows, rep_rows). Returns None if too short."""
@@ -37,7 +35,7 @@ def load_session(filepath):
             for row in reader:
                 rows.append(row)
     except Exception as e:
-        print(f"  ⚠  Could not read {filepath}: {e}")
+        print(f"  Warning: could not read {filepath}: {e}")
         return None, None
 
     raw_rows = [r for r in rows if r.get("event_type") == "RAW"]
@@ -76,7 +74,7 @@ def analyze_exercise(exercise, sessions):
                 pass
 
     if not all_peaks:
-        print(f"  ⚠  {exercise}: no usable rep events found")
+        print(f"  Warning: {exercise} has no usable rep events")
         return None
 
     # Dominant axis
@@ -102,14 +100,14 @@ def analyze_exercise(exercise, sessions):
     mean_dur  = statistics.mean(trimmed_durs)
     min_dur   = min(trimmed_durs)
 
-    # ── Threshold recommendations ──────────────────────────────────
-    # threshHigh: trigger point — set at mean - 1 std so normal reps always trigger
+    # Threshold recommendations
+    # threshHigh: trigger point, set at mean minus 1 std so normal reps always trigger
     thresh_high = max(30.0, mean_peak - std_peak)
-    # threshLow:  reset point — where motion ends (turnaround)
+    # threshLow: reset point, where motion ends (turnaround)
     thresh_low  = min(thresh_high * 0.25, 20.0)
-    # debounceMs: prevent double-counting — slightly less than shortest rep
+    # debounceMs: prevents double-counting, slightly less than the shortest rep
     debounce_ms = max(200, int(min_dur * 0.75))
-    # grinderMs:  slow rep threshold — 1.5× mean duration
+    # grinderMs: slow rep threshold, 1.5x the mean duration
     grinder_ms  = int(mean_dur * 1.5)
 
     return {
@@ -130,9 +128,9 @@ def analyze_exercise(exercise, sessions):
 
 def print_results(results):
     """Print a human-readable summary and the firmware config lines."""
-    print("\n" + "═" * 60)
+    print("\n" + "-" * 60)
     print("  THRESHOLD ANALYSIS RESULTS")
-    print("═" * 60)
+    print("-" * 60)
 
     firmware_lines = []
 
@@ -140,15 +138,13 @@ def print_results(results):
         if r is None:
             continue
 
-        print(f"\n  ┌── {r['exercise']} ({'sessions: ' + str(r['num_sessions'])}, {r['total_reps']} reps)")
-        print(f"  │   Peak gyro   : {r['min_peak']:.0f} – {r['max_peak']:.0f} °/s  (mean {r['mean_peak']:.0f}, σ {r['std_peak']:.0f})")
-        print(f"  │   Dominant axis: {r['axis']}")
-        print(f"  │")
-        print(f"  │   threshHigh  = {r['thresh_high']:.1f}")
-        print(f"  │   threshLow   = {r['thresh_low']:.1f}")
-        print(f"  │   debounceMs  = {r['debounce_ms']}")
-        print(f"  │   grinderMs   = {r['grinder_ms']}")
-        print(f"  └──")
+        print(f"\n  {r['exercise']} (sessions: {r['num_sessions']}, {r['total_reps']} reps)")
+        print(f"    Peak gyro    : {r['min_peak']:.0f} to {r['max_peak']:.0f} deg/s  (mean {r['mean_peak']:.0f}, std {r['std_peak']:.0f})")
+        print(f"    Dominant axis: {r['axis']}")
+        print(f"    threshHigh   = {r['thresh_high']:.1f}")
+        print(f"    threshLow    = {r['thresh_low']:.1f}")
+        print(f"    debounceMs   = {r['debounce_ms']}")
+        print(f"    grinderMs    = {r['grinder_ms']}")
 
         # Firmware ExerciseConfig line
         name_padded = f'"{r["exercise"]}"'
@@ -159,17 +155,15 @@ def print_results(results):
         )
         firmware_lines.append((r["exercise"], line))
 
-    print("\n" + "═" * 60)
-    print("  FIRMWARE CONFIG — paste into ExerciseConfig[] array:")
-    print("═" * 60)
+    print("\n" + "-" * 60)
+    print("  FIRMWARE CONFIG. Paste into ExerciseConfig[] array:")
+    print("-" * 60)
     for exercise, line in firmware_lines:
         print(line)
     print()
 
 
-# ─────────────────────────────────────────────────────────────────────
 # Entry point
-# ─────────────────────────────────────────────────────────────────────
 
 def main():
     # Determine which files to process
@@ -206,12 +200,12 @@ def main():
 
         raw_rows, rep_rows = load_session(filepath)
         if raw_rows is None:
-            print(f"  ⚠  Skipping {basename} (too short or too few reps)")
+            print(f"  Skipping {basename} (too short or too few reps)")
             skipped += 1
             continue
 
         exercise_sessions[exercise].append((raw_rows, rep_rows))
-        print(f"  ✓  {basename}  ({len(rep_rows)} reps, {len(raw_rows)} samples)")
+        print(f"  Loaded {basename}  ({len(rep_rows)} reps, {len(raw_rows)} samples)")
 
     if skipped:
         print(f"\n  {skipped} file(s) skipped (aborted or incomplete sessions)")

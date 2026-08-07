@@ -52,7 +52,7 @@ export function ExerciseSelectScreen({ onSelect }: Props) {
           const h = history[ex.key];
           return (
             <View key={ex.key} style={[styles.card, { padding: r.card.pad, minHeight: r.card.minHeight }]}>
-              {/* Tappable area — exercise info only */}
+              {/* Tappable area, exercise info only */}
               <TouchableOpacity
                 style={styles.cardMain}
                 onPress={() => handleSelect(ex.key)}
@@ -65,7 +65,7 @@ export function ExerciseSelectScreen({ onSelect }: Props) {
                 </Text>
               </TouchableOpacity>
 
-              {/* Weight input — separate from tap target */}
+              {/* Weight input, separate from tap target */}
               <View style={styles.weightRow}>
                 <TextInput
                   style={[styles.weightInput, { fontSize: r.fs.caption }]}

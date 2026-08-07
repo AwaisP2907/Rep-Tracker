@@ -1,4 +1,4 @@
-# Calibration Session — Quick Reference
+# Calibration Session: Quick Reference
 # RepTracker v2 (new ESP32)
 
 ## Setup (do once)

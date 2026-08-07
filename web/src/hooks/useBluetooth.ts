@@ -1,5 +1,5 @@
 /**
- * useBluetooth — real BLE implementation using react-native-ble-plx.
+ * useBluetooth: real BLE implementation using react-native-ble-plx.
  *
  * Connects to the ESP32 RepTracker by device name.
  * Subscribes to REP and IMU characteristics under the Nordic UART service.
@@ -19,7 +19,7 @@ import { Buffer } from 'buffer';
 import { parseMessage } from '../lib/protocol';
 import type { RepEvent } from '../lib/protocol';
 
-// ── BLE constants ────────────────────────────────────────────────────
+// BLE constants
 const DEVICE_NAME   = 'RepTracker';
 const SERVICE_UUID  = '6E400001-B5A3-F393-E0A9-E50E24DCCA9E';
 const REP_CHAR_UUID = '6E400003-B5A3-F393-E0A9-E50E24DCCA9E';
@@ -28,7 +28,7 @@ const IMU_CHAR_UUID = '6E400004-B5A3-F393-E0A9-E50E24DCCA9E';
 const IMU_BUFFER_SIZE  = 100;   // last ~1 second at 100Hz
 const PEAK_WINDOW_SIZE = 5;     // reps to average for avgRange
 
-// ── Public types ─────────────────────────────────────────────────────
+// Public types
 export type ConnectionStatus =
   | 'disconnected'
   | 'scanning'
@@ -51,7 +51,7 @@ export interface BluetoothState {
   resetSet:      () => void;
 }
 
-// ── Hook ─────────────────────────────────────────────────────────────
+// Hook
 export function useBluetooth(
   _onRepConfirmed?: (rep: RepEvent) => void,
   _onStream?:       (frame: { gx: number; gy: number; gz: number }) => void,
@@ -105,7 +105,7 @@ export function useBluetooth(
         deviceRef.current = connected;
         setStatus('connected');
 
-        // ── REP notifications ───────────────────────────────────────
+        // REP notifications
         repSubRef.current = connected.monitorCharacteristicForService(
           SERVICE_UUID,
           REP_CHAR_UUID,
@@ -131,7 +131,7 @@ export function useBluetooth(
           }
         );
 
-        // ── IMU notifications ───────────────────────────────────────
+        // IMU notifications
         imuSubRef.current = connected.monitorCharacteristicForService(
           SERVICE_UUID,
           IMU_CHAR_UUID,
@@ -151,7 +151,7 @@ export function useBluetooth(
           }
         );
 
-        // ── Unexpected disconnect ───────────────────────────────────
+        // Unexpected disconnect
         connected.onDisconnected(() => {
           setStatus('lost');
           repSubRef.current?.remove();
@@ -179,7 +179,7 @@ export function useBluetooth(
     setStatus('disconnected');
   }, []);
 
-  // No-ops — ESP32 does not yet accept BLE write commands
+  // No-ops, ESP32 does not yet accept BLE write commands
   const sendExercise = useCallback((_key: string) => {}, []);
 
   const resetSet = useCallback(() => {

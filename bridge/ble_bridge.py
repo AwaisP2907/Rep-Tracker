@@ -11,8 +11,8 @@
 #   6. Open http://localhost:8081
 #
 # Endpoints
-#   ws://127.0.0.1:9765        — BLE relay (existing)
-#   POST http://127.0.0.1:9766/analyze_set — VBT analysis
+#   ws://127.0.0.1:9765                     BLE relay
+#   POST http://127.0.0.1:9766/analyze_set  VBT analysis
 #
 # Tested with:
 #   bleak      3.0.1
@@ -35,7 +35,7 @@ from openai import AsyncOpenAI
 from websockets import serve as ws_serve
 from bleak import BleakClient, BleakScanner
 
-# ── Validate API key at startup, not at request time ─────────────────
+# Validate API key at startup, not at request time
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 if not OPENAI_API_KEY:
     print("[BRIDGE] ERROR: OPENAI_API_KEY is not set.")
@@ -44,20 +44,20 @@ if not OPENAI_API_KEY:
 
 openai_client = AsyncOpenAI(api_key=OPENAI_API_KEY)
 
-# ── BLE constants ────────────────────────────────────────────────────
+# BLE constants
 DEVICE_NAME   = "RepTracker"
 SERVICE_UUID  = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 REP_CHAR_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 IMU_CHAR_UUID = "6e400004-b5a3-f393-e0a9-e50e24dcca9e"
 
-# ── Server constants ─────────────────────────────────────────────────
+# Server constants
 WS_HOST     = "127.0.0.1"
 WS_PORT     = 9765
 HTTP_HOST   = "127.0.0.1"
 HTTP_PORT   = 9766
 RETRY_DELAY = 5  # seconds between BLE reconnect attempts
 
-# ── Exercise name lookup (mirrors exercises.ts) ───────────────────────
+# Exercise name lookup (mirrors exercises.ts)
 EXERCISE_NAMES: dict[str, str] = {
     "CURL":    "Bicep Curl",
     "BENCH":   "Bench Press",
@@ -68,7 +68,7 @@ EXERCISE_NAMES: dict[str, str] = {
     "SQUAT":   "Squat",
 }
 
-# ── Shared state ─────────────────────────────────────────────────────
+# Shared state
 ws_clients:    set  = set()
 ble_connected: bool = False
 
@@ -162,11 +162,11 @@ async def call_openai(exercise_key: str, weight_kg: float | None, rep_peaks: lis
         }
 
     except Exception as exc:
-        print(f"[VBT] OpenAI call failed ({exc!r}) — using heuristic fallback")
+        print(f"[VBT] OpenAI call failed ({exc!r}). Using heuristic fallback")
         return _heuristic_analysis(rep_peaks)
 
 
-# ── CORS middleware ───────────────────────────────────────────────────
+# CORS middleware
 @web.middleware
 async def cors_middleware(request: web.Request, handler):
     if request.method == "OPTIONS":
@@ -180,7 +180,7 @@ async def cors_middleware(request: web.Request, handler):
     return response
 
 
-# ── POST /analyze_set ─────────────────────────────────────────────────
+# POST /analyze_set
 async def handle_analyze_set(request: web.Request) -> web.Response:
     try:
         body = await request.json()
@@ -203,7 +203,7 @@ async def handle_analyze_set(request: web.Request) -> web.Response:
     return web.json_response(result)
 
 
-# ── Message parser ───────────────────────────────────────────────────
+# Message parser
 def parse_message(raw: str) -> dict | None:
     """
     Parse raw ESP32 firmware strings into JSON-serialisable dicts.
@@ -255,7 +255,7 @@ def parse_message(raw: str) -> dict | None:
     return None
 
 
-# ── WebSocket broadcast ──────────────────────────────────────────────
+# WebSocket broadcast
 async def broadcast(msg: dict) -> None:
     if not ws_clients:
         return
@@ -266,7 +266,7 @@ async def broadcast(msg: dict) -> None:
     )
 
 
-# ── BLE notification callback factory ───────────────────────────────
+# BLE notification callback factory
 def make_handler(char_name: str, loop: asyncio.AbstractEventLoop):
     def handler(_sender, data: bytearray) -> None:
         raw = data.decode("utf-8", errors="replace").strip()
@@ -278,7 +278,7 @@ def make_handler(char_name: str, loop: asyncio.AbstractEventLoop):
     return handler
 
 
-# ── WebSocket connection handler ─────────────────────────────────────
+# WebSocket connection handler
 async def ws_handler(websocket) -> None:
     ws_clients.add(websocket)
     addr = websocket.remote_address
@@ -297,29 +297,29 @@ async def ws_handler(websocket) -> None:
         print(f"[WS]  Browser disconnected {addr}")
 
 
-# ── BLE connection loop ──────────────────────────────────────────────
+# BLE connection loop
 async def ble_loop() -> None:
     global ble_connected
     loop = asyncio.get_running_loop()
 
     while True:
-        print(f"[BLE] Scanning for '{DEVICE_NAME}'…")
+        print(f"[BLE] Scanning for '{DEVICE_NAME}'...")
         try:
             device = await BleakScanner.find_device_by_name(
                 DEVICE_NAME, timeout=10.0
             )
         except Exception as exc:
-            print(f"[BLE] Scan error: {exc}. Retrying in {RETRY_DELAY}s…")
+            print(f"[BLE] Scan error: {exc}. Retrying in {RETRY_DELAY}s...")
             await asyncio.sleep(RETRY_DELAY)
             continue
 
         if device is None:
-            print(f"[BLE] '{DEVICE_NAME}' not found — is the ESP32 on?")
-            print(f"[BLE] Retrying in {RETRY_DELAY}s…")
+            print(f"[BLE] '{DEVICE_NAME}' not found. Is the ESP32 on?")
+            print(f"[BLE] Retrying in {RETRY_DELAY}s...")
             await asyncio.sleep(RETRY_DELAY)
             continue
 
-        print(f"[BLE] Found {device.name} ({device.address}) — connecting…")
+        print(f"[BLE] Found {device.name} ({device.address}). Connecting...")
 
         try:
             async with BleakClient(device) as client:
@@ -342,11 +342,11 @@ async def ble_loop() -> None:
             ble_connected = False
             print(f"[BLE] Connection error: {exc}")
 
-        print(f"[BLE] Retrying in {RETRY_DELAY}s…\n")
+        print(f"[BLE] Retrying in {RETRY_DELAY}s...\n")
         await asyncio.sleep(RETRY_DELAY)
 
 
-# ── Entry point ──────────────────────────────────────────────────────
+# Entry point
 async def main() -> None:
     print("=" * 52)
     print("  RepTracker BLE bridge  +  VBT API")

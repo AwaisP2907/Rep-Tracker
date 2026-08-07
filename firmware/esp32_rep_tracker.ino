@@ -1,6 +1,4 @@
-// ═══════════════════════════════════════════════════════════════════════
-// ESP32 Rep Tracker — Phase 2 (MPU-6050 + BLE + RGB LED + Button)
-// ═══════════════════════════════════════════════════════════════════════
+// ESP32 Rep Tracker, Phase 2 (MPU-6050, BLE, RGB LED, and button)
 //
 // WIRING:
 //   ESP32 3.3V   → MPU-6050 VCC
@@ -28,7 +26,6 @@
 //   YELLOW = 2-second countdown after button press
 //   GREEN  = active set, rep detection running
 //
-// ═══════════════════════════════════════════════════════════════════════
 
 #include <Wire.h>
 #include <BLEDevice.h>
@@ -36,7 +33,7 @@
 #include <BLEUtils.h>
 #include <BLE2902.h>
 
-// ── Pin assignments ───────────────────────────────────────────────────
+// Pin assignments
 #define SDA_PIN    22
 #define SCL_PIN    21
 #define LED_R      12
@@ -44,31 +41,31 @@
 #define LED_B      25
 #define BUTTON_PIN 13
 
-// ── MPU-6050 ──────────────────────────────────────────────────────────
+// MPU-6050
 #define MPU_ADDR      0x68
 #define PWR_MGMT_1    0x6B
 #define GYRO_CONFIG   0x1B
 #define GYRO_XOUT_H   0x43
 #define GYRO_SCALE    65.5f
 
-// ── Timing ────────────────────────────────────────────────────────────
+// Timing
 #define SAMPLE_INTERVAL_MS   10
 #define CALIBRATION_SAMPLES  500
 #define STARTUP_BUFFER_MS    2000
 #define COUNTDOWN_MS         2000
 
-// ── BLE UUIDs ─────────────────────────────────────────────────────────
+// BLE UUIDs
 #define SERVICE_UUID    "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
 #define REP_CHAR_UUID   "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"
 #define IMU_CHAR_UUID   "6E400004-B5A3-F393-E0A9-E50E24DCCA9E"
 
-// ── BLE globals ───────────────────────────────────────────────────────
+// BLE globals
 BLEServer*         bleServer       = nullptr;
 BLECharacteristic* repChar         = nullptr;
 BLECharacteristic* imuChar         = nullptr;
 bool               deviceConnected = false;
 
-// ── Exercise config ───────────────────────────────────────────────────
+// Exercise config
 struct ExerciseConfig {
   char     key[12];
   char     name[20];
@@ -91,7 +88,7 @@ const ExerciseConfig EXERCISES[EXERCISE_COUNT] = {
   { "TRICEP",   "Tricep Pushdown", 0, 49.0f,  12.2f, 400, 1170, 8.2f  },
 };
 
-// ── Global state ──────────────────────────────────────────────────────
+// Global state
 int8_t  activeEx     = 1;  // 0=BENCH, 1=CURL, 2=LATERAL, 3=OVERHEAD, 4=ROW, 5=TRICEP
 float   gx = 0, gy = 0, gz = 0;
 float   gxOff = 0, gyOff = 0, gzOff = 0;
@@ -106,11 +103,11 @@ unsigned long lastRepMs     = 0;
 unsigned long lastSampleMs  = 0;
 unsigned long readyMs       = 0;
 
-// ── Button state ──────────────────────────────────────────────────────
+// Button state
 bool setActive       = false;
 bool lastButtonState = HIGH;
 
-// ── Forward declarations ──────────────────────────────────────────────
+// Forward declarations
 void initMPU();
 void calibrateGyro();
 void readGyro();
@@ -125,9 +122,7 @@ void ledYellow();
 void ledGreen();
 void ledOff();
 
-// ═══════════════════════════════════════════════════════════════════════
 // LED HELPERS
-// ═══════════════════════════════════════════════════════════════════════
 void setLED(bool r, bool g, bool b) {
   digitalWrite(LED_R, r ? HIGH : LOW);
   digitalWrite(LED_G, g ? HIGH : LOW);
@@ -138,9 +133,7 @@ void ledYellow() { setLED(true,  true,  false); }
 void ledGreen()  { setLED(false, true,  false); }
 void ledOff()    { setLED(false, false, false); }
 
-// ═══════════════════════════════════════════════════════════════════════
 // BLE CALLBACKS
-// ═══════════════════════════════════════════════════════════════════════
 class RepTrackerServerCallbacks : public BLEServerCallbacks {
   void onConnect(BLEServer* server) override {
     deviceConnected = true;
@@ -153,16 +146,14 @@ class RepTrackerServerCallbacks : public BLEServerCallbacks {
       setActive = false;
       repState  = WAITING;
       ledRed();
-      Serial.println("STATUS:Set ended — BLE disconnected");
+      Serial.println("STATUS:Set ended. BLE disconnected");
     }
-    Serial.println("STATUS:BLE client disconnected — restarting advertising");
+    Serial.println("STATUS:BLE client disconnected. Restarting advertising");
     BLEDevice::startAdvertising();  // ← re-advertise after every disconnect
   }
 };
 
-// ═══════════════════════════════════════════════════════════════════════
 // SETUP
-// ═══════════════════════════════════════════════════════════════════════
 void setup() {
   Serial.begin(115200);
   Wire.begin(SDA_PIN, SCL_PIN);
@@ -185,13 +176,11 @@ void setup() {
   Serial.println(EXERCISES[activeEx].name);
 }
 
-// ═══════════════════════════════════════════════════════════════════════
 // MAIN LOOP
-// ═══════════════════════════════════════════════════════════════════════
 void loop() {
   unsigned long now = millis();
 
-  // ── Button: detect falling edge (press) ─────────────────────────────
+  // Button: detect falling edge (press)
   bool currentButtonState = digitalRead(BUTTON_PIN);
 
   if (lastButtonState == HIGH && currentButtonState == LOW) {
@@ -219,7 +208,7 @@ void loop() {
 
   lastButtonState = currentButtonState;
 
-  // ── IMU sampling ────────────────────────────────────────────────────
+  // IMU sampling
   if (now - lastSampleMs >= SAMPLE_INTERVAL_MS) {
     lastSampleMs = now;
 
@@ -245,9 +234,7 @@ void loop() {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════
 // BLE INIT
-// ═══════════════════════════════════════════════════════════════════════
 void initBLE() {
   BLEDevice::init("RepTracker");
 
@@ -272,9 +259,7 @@ void initBLE() {
   Serial.println("STATUS:BLE advertising as 'RepTracker'");
 }
 
-// ═══════════════════════════════════════════════════════════════════════
 // BLE SEND
-// ═══════════════════════════════════════════════════════════════════════
 void sendRepEvent(int count, float peak, uint8_t axis, unsigned long dur, const char* type) {
   char buf[64];
   snprintf(buf, sizeof(buf), "REP:%d,PEAK:%.1f,AXIS:%c,DUR:%lu,TYPE:%s",
@@ -293,9 +278,7 @@ void sendIMUData() {
   imuChar->notify();
 }
 
-// ═══════════════════════════════════════════════════════════════════════
 // MPU-6050
-// ═══════════════════════════════════════════════════════════════════════
 void initMPU() {
   Wire.beginTransmission(MPU_ADDR);
   Wire.write(PWR_MGMT_1);
@@ -311,7 +294,7 @@ void initMPU() {
 
   Wire.beginTransmission(MPU_ADDR);
   if (Wire.endTransmission() != 0) {
-    Serial.println("ERROR:MPU6050 not found — check wiring. Halting.");
+    Serial.println("ERROR:MPU6050 not found. Check wiring. Halting.");
     ledOff();
     while (1);
   }
@@ -323,7 +306,7 @@ void initMPU() {
 // resting offset so it can be subtracted from every later reading. Without
 // this, thresholds tuned on one sensor would not carry over to another.
 void calibrateGyro() {
-  Serial.println("STATUS:Calibrating — hold sensor completely still...");
+  Serial.println("STATUS:Calibrating. Hold sensor completely still...");
   delay(500);
 
   float sumX = 0, sumY = 0, sumZ = 0;
@@ -369,9 +352,7 @@ float getAxisValue(uint8_t axis) {
   return gz;
 }
 
-// ═══════════════════════════════════════════════════════════════════════
 // REP DETECTION STATE MACHINE
-// ═══════════════════════════════════════════════════════════════════════
 void runRepDetection() {
   if (activeEx < 0) return;
 

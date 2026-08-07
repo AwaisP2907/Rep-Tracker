@@ -1,5 +1,5 @@
 /**
- * Oscilloscope — scrolling waveform using HTML Canvas via useRef/useEffect.
+ * Oscilloscope: scrolling waveform using HTML Canvas via useRef/useEffect.
  * Works on web (React Native Web) and native.
  * No Skia dependency.
  */
@@ -39,7 +39,7 @@ export function Oscilloscope({
     const H   = canvas.height;
     const buf = bufRef.current;
 
-    // Clear to transparent — container background shows through
+    // Clear to transparent so the container background shows through
     ctx.clearRect(0, 0, W, H);
 
     // Grid lines
@@ -100,7 +100,7 @@ export function Oscilloscope({
           )}
         </View>
       )}
-      {/* @ts-ignore — canvas is a valid web element via React Native Web */}
+      {/* @ts-ignore, canvas is a valid web element via React Native Web */}
       <canvas
         ref={canvasRef}
         width={1400}
