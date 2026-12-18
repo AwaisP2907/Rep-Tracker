@@ -208,9 +208,14 @@ def parse_message(raw: str) -> dict | None:
     """
     Parse raw ESP32 firmware strings into JSON-serialisable dicts.
 
-    REP:1,PEAK:94.2,AXIS:Y,DUR:850,TYPE:NORMAL
-    GX:12.3,GY:-187.4,GZ:4.1
+    REP:1,PEAK:94.2,AXIS:0.02/-0.13/-0.99,DUR:850,TYPE:NORMAL
+    GX:12.3,GY:-187.4,GZ:4.1,P:186.9
     STATUS:Ready,EX:Bicep Curl
+
+    AXIS is the principal axis the firmware found for the set, as a unit
+    vector x/y/z in sensor coordinates. Older firmware sent a single
+    letter there. P is the gyro projected onto that axis (the signal reps
+    are counted on). Older firmware did not send it.
     """
     raw = raw.strip()
     if not raw:
@@ -227,18 +232,21 @@ def parse_message(raw: str) -> dict | None:
             "type":     "rep",
             "count":    int(fields.get("REP", "0")),
             "peak":     float(fields.get("PEAK", fields.get("PK", "0"))),
-            "axis":     fields.get("AXIS", "Y"),
+            "axis":     fields.get("AXIS", ""),
             "duration": int(fields.get("DUR", "0")),
             "repType":  fields.get("TYPE", "NORMAL"),
         }
 
     if "GX" in fields:
-        return {
+        imu: dict = {
             "type": "imu",
             "gx":   float(fields.get("GX", "0")),
             "gy":   float(fields.get("GY", "0")),
             "gz":   float(fields.get("GZ", "0")),
         }
+        if "P" in fields:
+            imu["p"] = float(fields["P"])
+        return imu
 
     if "STATUS" in fields:
         msg: dict = {

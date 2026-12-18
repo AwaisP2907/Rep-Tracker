@@ -142,7 +142,9 @@ export function useBluetooth(
             if (msg.type !== 'imu') return;
 
             setAxisBuffer(prev => {
-              const next = [...prev, msg.gy];
+              // Projected signal from the firmware, or one raw axis
+              // if the firmware is older and does not send it.
+              const next = [...prev, msg.p ?? msg.gy];
               return next.length > IMU_BUFFER_SIZE
                 ? next.slice(next.length - IMU_BUFFER_SIZE)
                 : next;

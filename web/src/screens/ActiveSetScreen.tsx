@@ -63,9 +63,7 @@ export function ActiveSetScreen({
     }
   }
 
-  const axisLabel = exercise
-    ? `${exercise.axis}-AXIS · ANGULAR VELOCITY`
-    : 'ANGULAR VELOCITY';
+  const axisLabel = 'PRINCIPAL AXIS · ANGULAR VELOCITY';
 
   const counterSize = Math.round(120 * r.s);
 

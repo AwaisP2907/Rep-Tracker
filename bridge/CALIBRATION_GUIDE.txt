@@ -6,27 +6,28 @@
 2. Power on ESP32 in enclosure
 3. Confirm LED is RED (idle state)
 
+The device can be strapped on in any orientation. The firmware finds
+the rotation axis from the data.
+
 ## Per-exercise flow
 1. python ble_logger.py
-2. Type exercise name: CURL / BENCH / ROW / LATERAL / SQUAT / TRICEP
+2. Type exercise name: CURL / BENCH / ROW / LATERAL / OHP / TRICEP
 3. Wait for "Connected" message
-4. Hold wrist STILL for 3 seconds (calibration window)
+4. Hold wrist STILL for 3 seconds
 5. Do 2 sets of 15 reps, controlled pace
 6. Ctrl+C after each set → run ble_logger.py again for set 2
 7. Repeat for all 6 exercises
 
+Logs are saved to data/sessions.
+
 ## After all sessions
 python analyzer.py
-→ Outputs exact firmware config lines for all exercises
+→ Outputs the config lines for all exercises, and the rep count each
+  logged session gets with them
 
-## Update firmware
-Paste the ExerciseConfig[] lines into esp32_rep_tracker.ino
-Flash to ESP32 (USB just for flashing, then wireless again)
-
-## Exercises & which axis to expect
-CURL        → Y axis (forearm rotation)
-BENCH       → Z axis (up/down press)
-ROW         → Y or Z axis (pull)
-LATERAL     → X axis (abduction)
-SQUAT       → Z axis (vertical)
-TRICEP      → Y axis (extension)
+## Update firmware and replay
+1. Paste the EXERCISES[] lines into firmware/esp32_rep_tracker.ino
+2. Paste the EXERCISES lines into bridge/rep_detector.py
+3. python replay.py           ← counts, rotated copies, other checks
+4. python firmware_check.py   ← firmware and Python give the same reps
+5. Flash to ESP32 (USB just for flashing, then wireless again)

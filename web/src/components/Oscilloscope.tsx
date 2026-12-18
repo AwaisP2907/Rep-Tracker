@@ -19,7 +19,7 @@ interface Props {
 
 export function Oscilloscope({
   buffer,
-  axisLabel  = 'Y-AXIS · ANGULAR VELOCITY',
+  axisLabel  = 'PRINCIPAL AXIS · ANGULAR VELOCITY',
   height     = 160,
   live       = true,
   showHeader = true,

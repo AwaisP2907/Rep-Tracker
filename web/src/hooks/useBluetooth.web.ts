@@ -98,9 +98,11 @@ export function useBluetooth(
   }
 
   // IMU handler
-  function handleImu(msg: { gx: number; gy: number; gz: number }) {
+  function handleImu(msg: { gx: number; gy: number; gz: number; p?: number }) {
     setAxisBuffer(prev => {
-      const next = [...prev, msg.gz];
+      // Projected signal from the firmware, or one raw axis if the
+      // firmware is older and does not send it.
+      const next = [...prev, msg.p ?? msg.gz];
       return next.length > IMU_BUFFER_SIZE
         ? next.slice(next.length - IMU_BUFFER_SIZE)
         : next;

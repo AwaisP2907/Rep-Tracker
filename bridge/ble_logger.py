@@ -1,7 +1,8 @@
 """
 ble_logger.py: BLE Rep Tracker Logger (replaces logger.py)
 Connects to the ESP32 over Bluetooth, captures IMU + rep data,
-and saves it to a CSV file for threshold analysis with analyzer.py.
+and saves it to a CSV file in data/sessions. analyzer.py derives the
+thresholds from those files and replay.py replays them.
 
 No USB cable needed. Works wirelessly while you do reps.
 
@@ -11,13 +12,15 @@ HOW TO USE:
   3. Type the exercise name when prompted (e.g. CURL, BENCH, ROW)
   4. Hold sensor still for 3 seconds when you see "Hold still..."
   5. Do your reps (2 sets of 15, then Ctrl+C between sets)
-  6. Run analyzer.py on the saved CSV files
+  6. Run analyzer.py
+
+The sensor can be strapped on in any orientation.
 
 REQUIREMENTS:
   pip install bleak
 
 OUTPUT:
-  session_CURL_20260423_143022.csv  (one file per run)
+  data/sessions/session_CURL_20260423_143022.csv  (one file per run)
 """
 
 import asyncio
@@ -38,6 +41,9 @@ REP_UUID      = "6E400003-B5A3-F393-E0A9-E50E24DCCA9E"
 IMU_UUID      = "6E400004-B5A3-F393-E0A9-E50E24DCCA9E"
 DEVICE_NAME   = "RepTracker"
 
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "..", "data", "sessions")
+
 # Globals (written from BLE callbacks, read from main loop)
 csv_writer    = None
 csv_file      = None
@@ -56,8 +62,10 @@ def handle_imu(sender, data: bytearray):
         return
 
     raw = data.decode("utf-8", errors="ignore").strip()
-    # Expected format: GX:12.3,GY:-187.4,GZ:4.1
+    # Expected format: GX:12.3,GY:-187.4,GZ:4.1,P:186.9
     # Also handles: RAW:GX:12.3,GY:-187.4,GZ:4.1,T:10432
+    # Only the raw gyro values are saved. P (the projected signal) is
+    # left out because replay.py works it out again from the raw values.
 
     try:
         # Strip optional RAW: prefix
@@ -107,7 +115,8 @@ def handle_rep(sender, data: bytearray):
         return
 
     raw = data.decode("utf-8", errors="ignore").strip()
-    # Expected format: REP:3,PEAK:203.4,AXIS:Y,DUR:847,TYPE:NORMAL
+    # Expected format: REP:3,PEAK:203.4,AXIS:0.02/-0.13/-0.99,DUR:847,TYPE:NORMAL
+    # AXIS is the principal axis as a unit vector x/y/z.
 
     try:
         parts = {}
@@ -137,7 +146,7 @@ def handle_rep(sender, data: bytearray):
             "notes":        ""
         })
 
-        print(f"\n  REP {rep_count} detected. Peak {peak} deg/s on {axis}-axis ({rep_type})")
+        print(f"\n  REP {rep_count} detected. Peak {peak} deg/s, axis {axis} ({rep_type})")
 
     except Exception as e:
         pass
@@ -158,7 +167,9 @@ async def run():
 
     # Build output filename
     timestamp  = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename   = f"session_{exercise_name}_{timestamp}.csv"
+    os.makedirs(DATA_DIR, exist_ok=True)
+    filename   = os.path.normpath(
+        os.path.join(DATA_DIR, f"session_{exercise_name}_{timestamp}.csv"))
     fieldnames = [
         "timestamp_ms", "event_type",
         "gx", "gy", "gz",
@@ -220,7 +231,7 @@ async def run():
     print(f"  Reps counted: {rep_count}")
     print(f"  Saved to   : {filename}")
     print(f"----------------------------------------")
-    print(f"\n  Next: python analyzer.py {filename}\n")
+    print(f"\n  Next: python analyzer.py\n")
 
 
 if __name__ == "__main__":

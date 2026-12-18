@@ -1,0 +1,20 @@
+
+  Firmware compiled for this computer. Python side: single precision.
+
+  session             runs  reps (as logged)  messages  result
+  BENCH 18:49:38         6                14        84  identical
+  BENCH 18:52:44         6                15        90  identical
+  CURL 17:57:50          6                15        90  identical
+  CURL 18:06:17          6                15        90  identical
+  LATERAL 18:42:38       6                15        90  identical
+  LATERAL 18:44:14       6                15        90  identical
+  OVERHEAD 18:12:17      6                15        90  identical
+  OVERHEAD 18:41:35      6                16        96  identical
+  ROW 18:46:23           6                14        84  identical
+  ROW 18:48:02           6                15        90  identical
+  TRICEP 18:55:30        6                15        90  identical
+  TRICEP 18:58:02        6                15        90  identical
+
+  runs: the session as logged plus the rotated copies from replay.py.
+  Firmware and Python gave the same rep messages in every run.
+
