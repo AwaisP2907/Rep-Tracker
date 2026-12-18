@@ -1,222 +1,279 @@
 """
-analyzer.py: Rep Tracker Threshold Analyzer (batch mode)
+analyzer.py: derive per-exercise thresholds from logged sessions.
 
-Reads all session_*.csv files in the current folder, groups them
-by exercise, and outputs the exact ExerciseConfig lines to paste
-into your firmware.
+Reads raw gyro logs (session_*.csv, written by ble_logger.py), runs them
+through the same bias, axis and projection steps as the firmware
+(rep_detector.py), and works out the thresholds for the projected signal.
 
 HOW TO USE:
-  python analyzer.py              processes all CSVs in folder
-  python analyzer.py CURL         only analyze CURL sessions
-  python analyzer.py session_CURL_20260423_143022.csv  single file
+  python analyzer.py              all sessions in ../data/sessions
+  python analyzer.py CURL         only CURL sessions
+  python analyzer.py some/folder  sessions in another folder
 
 WHAT IT OUTPUTS:
-  One firmware config line per exercise, ready to paste in.
+  Per exercise: the numbers the thresholds were derived from, and the
+  rep count each session gets with them. Then the config lines to paste
+  into firmware/esp32_rep_tracker.ino and bridge/rep_detector.py.
+
+RULES (the same for every exercise):
+  threshHigh  = half of the median rep peak
+  threshLow   = a quarter of threshHigh
+  grinderMin  = a sixth of threshHigh
+  debounceMs  = half of the rep period
+  grinderMs   = 1.5 x the longest time a logged rep stayed in motion
 """
 
 import csv
+import glob
 import os
 import sys
-import glob
-import statistics
 from collections import defaultdict
 
-# Minimum reps in a file to be considered valid data
-MIN_REPS = 5
-MIN_SAMPLES = 200
+from rep_detector import (ExerciseConfig, PrincipalAxisDetector,
+                          RepStateMachine, SAMPLE_MS)
+
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "..", "data", "sessions")
+
+MIN_SAMPLES = 500
+
+# Log files are named by whatever was typed into ble_logger.py.
+EXERCISE_ALIASES = {"OHP": "OVERHEAD", "PRESS": "OVERHEAD", "CURL2": "CURL"}
+
+EXERCISE_NAMES = {
+    "BENCH": "Bench Press", "CURL": "Bicep Curl", "LATERAL": "Lateral Raise",
+    "OVERHEAD": "Overhead Press", "ROW": "Cable Row", "TRICEP": "Tricep Pushdown",
+}
+
+PEAK_FRACTION = 0.5        # threshHigh as a share of the median rep peak
+LOW_RATIO = 0.25           # threshLow as a share of threshHigh
+GRINDER_MIN_RATIO = 1 / 6  # grinderMin as a share of threshHigh
+DEBOUNCE_PERIODS = 0.5     # debounce as a share of the rep period
+GRINDER_FACTOR = 1.5       # grinderMs as a multiple of the longest rep
+
+FIRST_GUESS_START_RATE = 40.0   # deg/s, only used on the first pass
+SEGMENT_DEBOUNCE_MS = 200       # for measuring peaks, not for counting
+NO_GRINDER_MS = 10 ** 9
 
 
-def load_session(filepath):
-    """Load a CSV and return (raw_rows, rep_rows). Returns None if too short."""
-    rows = []
-    try:
-        with open(filepath, "r") as f:
-            reader = csv.DictReader(f)
-            for row in reader:
-                rows.append(row)
-    except Exception as e:
-        print(f"  Warning: could not read {filepath}: {e}")
-        return None, None
-
-    raw_rows = [r for r in rows if r.get("event_type") == "RAW"]
-    rep_rows = [r for r in rows if r.get("event_type") == "REP"]
-
-    if len(rep_rows) < MIN_REPS:
-        return None, None  # Skip short/aborted sessions
-    if len(raw_rows) < MIN_SAMPLES:
-        return None, None
-
-    return raw_rows, rep_rows
+def exercise_from_filename(path):
+    """session_CURL_20260423_175750.csv -> CURL"""
+    parts = os.path.basename(path).replace(".csv", "").split("_")
+    raw = parts[1].split()[0].upper() if len(parts) > 1 else "UNKNOWN"
+    return EXERCISE_ALIASES.get(raw, raw)
 
 
-def analyze_exercise(exercise, sessions):
-    """
-    Given a list of (raw_rows, rep_rows) tuples for one exercise,
-    compute recommended firmware thresholds.
-    """
-    all_peaks     = []
-    all_durations = []
-    all_axes      = []
-    total_reps    = 0
-
-    for raw_rows, rep_rows in sessions:
-        for r in rep_rows:
+def load_session(path):
+    """Returns the raw gyro samples of one log as (gx, gy, gz) tuples."""
+    samples = []
+    with open(path, newline="") as f:
+        for row in csv.DictReader(f):
+            if row.get("event_type") != "RAW":
+                continue
             try:
-                peak = float(r["peak"])
-                dur  = int(r["duration_ms"])
-                axis = r["axis"].strip()
-                if peak > 0 and dur > 0:
-                    all_peaks.append(peak)
-                    all_durations.append(dur)
-                    all_axes.append(axis)
-                    total_reps += 1
+                samples.append((float(row["gx"]), float(row["gy"]), float(row["gz"])))
             except (ValueError, KeyError):
                 pass
+    return samples
 
-    if not all_peaks:
-        print(f"  Warning: {exercise} has no usable rep events")
+
+def find_sessions(arg=None):
+    """Returns the session files selected by the command-line argument."""
+    if arg and os.path.isdir(arg):
+        return sorted(glob.glob(os.path.join(arg, "session_*.csv")))
+    files = sorted(glob.glob(os.path.join(DATA_DIR, "session_*.csv")))
+    if arg:
+        files = [f for f in files if exercise_from_filename(f) == arg.upper()]
+    return files
+
+
+def project(samples, start_rate):
+    """Runs samples through the detector's bias, axis and projection
+    steps. Returns the projected signal the state machine would see."""
+    cfg = ExerciseConfig("", "", start_rate, 0.0, 0, NO_GRINDER_MS, 0.0)
+    detector = PrincipalAxisDetector(cfg, record=True)
+    for i, (gx, gy, gz) in enumerate(samples):
+        detector.sample(gx, gy, gz, i * SAMPLE_MS)
+    return [value for _, value in detector.trace]
+
+
+def count_reps(signal, cfg):
+    """Runs a projected signal through the state machine."""
+    machine = RepStateMachine(cfg)
+    events = []
+    for i, value in enumerate(signal):
+        event = machine.step(value, i * SAMPLE_MS)
+        if event:
+            events.append(event)
+    return events
+
+
+def segment_config(high):
+    return ExerciseConfig("", "", high, LOW_RATIO * high, SEGMENT_DEBOUNCE_MS,
+                          NO_GRINDER_MS, GRINDER_MIN_RATIO * high)
+
+
+def percentile(values, pct):
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, int(len(ordered) * pct / 100))]
+
+
+def median(values):
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    if len(ordered) % 2:
+        return ordered[mid]
+    return 0.5 * (ordered[mid - 1] + ordered[mid])
+
+
+def rep_period_ms(signal):
+    """Time for one full rep: the lag (0.6 s to 6 s) at which the signal
+    best matches a shifted copy of itself (autocorrelation peak)."""
+    step = 2   # every second sample is enough and four times faster
+    x = signal[::step]
+    mean = sum(x) / len(x)
+    x = [v - mean for v in x]
+    n = len(x)
+    first_lag = 600 // (SAMPLE_MS * step)
+    last_lag = min(6000 // (SAMPLE_MS * step), n // 2)
+    scores = []
+    for lag in range(first_lag, last_lag):
+        scores.append(sum(x[i] * x[i + lag] for i in range(n - lag)))
+    best = None
+    for i in range(1, len(scores) - 1):
+        if scores[i] > scores[i - 1] and scores[i] >= scores[i + 1]:
+            if best is None or scores[i] > scores[best]:
+                best = i
+    if best is None:
         return None
+    return (first_lag + best) * SAMPLE_MS * step
 
-    # Dominant axis
-    axis_counts = defaultdict(int)
-    for a in all_axes:
-        axis_counts[a] += 1
-    dominant_axis = max(axis_counts, key=axis_counts.get)
 
-    # Remove top/bottom 10% outliers. A single mis-swung rep during data
-    # collection should not skew the threshold used for every future rep.
-    all_peaks.sort()
-    trim = max(1, len(all_peaks) // 10)
-    trimmed_peaks = all_peaks[trim:-trim] if len(all_peaks) > 2 * trim else all_peaks
+def derive_config(key, sessions, peak_fraction=PEAK_FRACTION):
+    """Works out one exercise's thresholds from its logged sessions.
 
-    all_durations.sort()
-    trimmed_durs = all_durations[trim:-trim] if len(all_durations) > 2 * trim else all_durations
+    sessions is a list of sample lists. Returns (config, details).
+    """
+    # The detector starts estimating the axis when the gyro magnitude
+    # first exceeds threshHigh, which is the number being derived here.
+    # So start from a guess and repeat until it settles.
+    start_rate = FIRST_GUESS_START_RATE
+    for _ in range(3):
+        signals = [project(s, start_rate) for s in sessions]
+        peaks = []
+        for signal in signals:
+            rough_high = 0.5 * percentile(signal, 97)
+            peaks += [e["peak"] for e in count_reps(signal, segment_config(rough_high))]
+        if not peaks:
+            return None, None
+        high = peak_fraction * median(peaks)
+        start_rate = high
 
-    mean_peak = statistics.mean(trimmed_peaks)
-    min_peak  = min(trimmed_peaks)
-    max_peak  = max(trimmed_peaks)
-    std_peak  = statistics.stdev(trimmed_peaks) if len(trimmed_peaks) > 1 else 0
+    durations = []
+    for signal in signals:
+        durations += [e["duration_ms"] for e in count_reps(signal, segment_config(high))]
+    periods = [p for p in (rep_period_ms(s) for s in signals) if p]
+    if not durations or not periods:
+        return None, None
 
-    mean_dur  = statistics.mean(trimmed_durs)
-    min_dur   = min(trimmed_durs)
-
-    # Threshold recommendations
-    # threshHigh: trigger point, set at mean minus 1 std so normal reps always trigger
-    thresh_high = max(30.0, mean_peak - std_peak)
-    # threshLow: reset point, where motion ends (turnaround)
-    thresh_low  = min(thresh_high * 0.25, 20.0)
-    # debounceMs: prevents double-counting, slightly less than the shortest rep
-    debounce_ms = max(200, int(min_dur * 0.75))
-    # grinderMs: slow rep threshold, 1.5x the mean duration
-    grinder_ms  = int(mean_dur * 1.5)
-
-    return {
-        "exercise":    exercise,
-        "total_reps":  total_reps,
-        "num_sessions": len(sessions),
-        "mean_peak":   mean_peak,
-        "min_peak":    min_peak,
-        "max_peak":    max_peak,
-        "std_peak":    std_peak,
-        "thresh_high": thresh_high,
-        "thresh_low":  thresh_low,
-        "debounce_ms": debounce_ms,
-        "grinder_ms":  grinder_ms,
-        "axis":        dominant_axis,
+    high = round(high, 1)
+    cfg = ExerciseConfig(
+        key=key,
+        name=EXERCISE_NAMES.get(key, key.title()),
+        thresh_high=high,
+        thresh_low=round(LOW_RATIO * high, 1),
+        debounce_ms=int(round(DEBOUNCE_PERIODS * median(periods) / 10.0)) * 10,
+        grinder_ms=int(round(GRINDER_FACTOR * max(durations) / 10.0)) * 10,
+        grinder_min=round(GRINDER_MIN_RATIO * high, 1),
+    )
+    details = {
+        "median_peak": median(peaks),
+        "min_peak": min(peaks),
+        "max_peak": max(peaks),
+        "periods_ms": periods,
+        "longest_ms": max(durations),
     }
+    return cfg, details
 
 
-def print_results(results):
-    """Print a human-readable summary and the firmware config lines."""
-    print("\n" + "-" * 60)
-    print("  THRESHOLD ANALYSIS RESULTS")
-    print("-" * 60)
+def count_session(samples, cfg):
+    """Rep events the detector gives for one logged session."""
+    detector = PrincipalAxisDetector(cfg)
+    events = []
+    for i, (gx, gy, gz) in enumerate(samples):
+        events += detector.sample(gx, gy, gz, i * SAMPLE_MS)
+    return events
 
-    firmware_lines = []
-
-    for r in results:
-        if r is None:
-            continue
-
-        print(f"\n  {r['exercise']} (sessions: {r['num_sessions']}, {r['total_reps']} reps)")
-        print(f"    Peak gyro    : {r['min_peak']:.0f} to {r['max_peak']:.0f} deg/s  (mean {r['mean_peak']:.0f}, std {r['std_peak']:.0f})")
-        print(f"    Dominant axis: {r['axis']}")
-        print(f"    threshHigh   = {r['thresh_high']:.1f}")
-        print(f"    threshLow    = {r['thresh_low']:.1f}")
-        print(f"    debounceMs   = {r['debounce_ms']}")
-        print(f"    grinderMs    = {r['grinder_ms']}")
-
-        # Firmware ExerciseConfig line
-        name_padded = f'"{r["exercise"]}"'
-        line = (
-            f'  {{ {name_padded:<18}, AXIS_{r["axis"]}, '
-            f'{r["thresh_high"]:.1f}f, {r["thresh_low"]:.1f}f, '
-            f'{r["debounce_ms"]}, {r["grinder_ms"]}, 2 }},'
-        )
-        firmware_lines.append((r["exercise"], line))
-
-    print("\n" + "-" * 60)
-    print("  FIRMWARE CONFIG. Paste into ExerciseConfig[] array:")
-    print("-" * 60)
-    for exercise, line in firmware_lines:
-        print(line)
-    print()
-
-
-# Entry point
 
 def main():
-    # Determine which files to process
-    if len(sys.argv) >= 2:
-        arg = sys.argv[1]
-        if arg.endswith(".csv"):
-            # Single file
-            files = [arg]
-        else:
-            # Filter by exercise name
-            files = glob.glob(f"session_{arg.upper()}_*.csv")
-            if not files:
-                print(f"No CSV files found for exercise: {arg}")
-                sys.exit(1)
-    else:
-        # All session CSVs in current folder
-        files = sorted(glob.glob("session_*.csv"))
-        if not files:
-            print("No session_*.csv files found in current folder.")
-            print("Run ble_logger.py first to capture data.")
-            sys.exit(1)
+    arg = sys.argv[1] if len(sys.argv) > 1 else None
+    files = find_sessions(arg)
+    if not files:
+        print("No session_*.csv files found. Run ble_logger.py first.")
+        sys.exit(1)
 
-    print(f"\n  Found {len(files)} session file(s)")
-
-    # Group by exercise
-    exercise_sessions = defaultdict(list)
-    skipped = 0
-
-    for filepath in files:
-        basename = os.path.basename(filepath)
-        # Filename format: session_EXERCISE_YYYYMMDD_HHMMSS.csv
-        parts = basename.replace(".csv", "").split("_")
-        exercise = parts[1] if len(parts) >= 2 else "UNKNOWN"
-
-        raw_rows, rep_rows = load_session(filepath)
-        if raw_rows is None:
-            print(f"  Skipping {basename} (too short or too few reps)")
-            skipped += 1
+    by_exercise = defaultdict(list)
+    for path in files:
+        samples = load_session(path)
+        if len(samples) < MIN_SAMPLES:
+            print(f"  Skipping {os.path.basename(path)} (too short)")
             continue
+        by_exercise[exercise_from_filename(path)].append((path, samples))
 
-        exercise_sessions[exercise].append((raw_rows, rep_rows))
-        print(f"  Loaded {basename}  ({len(rep_rows)} reps, {len(raw_rows)} samples)")
+    print(f"\n  {sum(len(v) for v in by_exercise.values())} session(s), "
+          f"{len(by_exercise)} exercise(s)")
 
-    if skipped:
-        print(f"\n  {skipped} file(s) skipped (aborted or incomplete sessions)")
+    configs = []
+    for key in sorted(by_exercise):
+        sessions = [samples for _, samples in by_exercise[key]]
+        cfg, d = derive_config(key, sessions)
+        if cfg is None:
+            print(f"\n  {key}: no reps found, skipped")
+            continue
+        configs.append(cfg)
 
-    # Analyze each exercise
-    results = []
-    for exercise, sessions in sorted(exercise_sessions.items()):
-        result = analyze_exercise(exercise, sessions)
-        results.append(result)
+        periods = ", ".join(f"{p / 1000:.2f}" for p in d["periods_ms"])
+        print(f"\n  {key} ({len(sessions)} session(s))")
+        print(f"    Rep peak     : {d['min_peak']:.0f} to {d['max_peak']:.0f} deg/s "
+              f"(median {d['median_peak']:.0f})")
+        print(f"    Rep period   : {periods} s")
+        print(f"    Longest rep in motion: {d['longest_ms']} ms")
+        print(f"    threshHigh   = {cfg.thresh_high:.1f}")
+        print(f"    threshLow    = {cfg.thresh_low:.1f}")
+        print(f"    debounceMs   = {cfg.debounce_ms}")
+        print(f"    grinderMs    = {cfg.grinder_ms}")
+        print(f"    grinderMin   = {cfg.grinder_min:.1f}")
 
-    print_results(results)
+        counts = [len(count_session(s, cfg)) for s in sessions]
+        print(f"    Reps counted per session with these values: {counts}")
+
+        # How much does the count move if threshHigh were a bit lower or
+        # higher? A count that moves is a sign the signal is marginal.
+        for fraction in (0.4, 0.6):
+            other, _ = derive_config(key, sessions, peak_fraction=fraction)
+            counts = [len(count_session(s, other)) for s in sessions]
+            print(f"    ... with threshHigh at {fraction:.1f} x peak "
+                  f"({other.thresh_high:.1f}): {counts}")
+
+    print("\n" + "-" * 60)
+    print("  FIRMWARE: paste into EXERCISES[] in esp32_rep_tracker.ino")
+    print("-" * 60)
+    for c in configs:
+        key = '"' + c.key + '",'
+        name = '"' + c.name + '",'
+        print(f"  {{ {key:<11} {name:<18} {c.thresh_high:.1f}f, {c.thresh_low:.1f}f, "
+              f"{c.debounce_ms}, {c.grinder_ms}, {c.grinder_min:.1f}f }},")
+
+    print("\n" + "-" * 60)
+    print("  PYTHON: paste into EXERCISES in rep_detector.py")
+    print("-" * 60)
+    for c in configs:
+        key = '"' + c.key + '":'
+        args = f'"{c.key}",'
+        name = '"' + c.name + '",'
+        print(f"    {key:<11} ExerciseConfig({args:<11} {name:<18} {c.thresh_high:.1f}, "
+              f"{c.thresh_low:.1f}, {c.debounce_ms}, {c.grinder_ms}, {c.grinder_min:.1f}),")
+    print()
 
 
 if __name__ == "__main__":

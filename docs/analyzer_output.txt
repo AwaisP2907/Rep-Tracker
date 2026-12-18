@@ -1,0 +1,101 @@
+
+  12 session(s), 6 exercise(s)
+
+  BENCH (2 session(s))
+    Rep peak     : 52 to 151 deg/s (median 95)
+    Rep period   : 2.24, 2.14 s
+    Longest rep in motion: 510 ms
+    threshHigh   = 47.5
+    threshLow    = 11.9
+    debounceMs   = 1100
+    grinderMs    = 760
+    grinderMin   = 7.9
+    Reps counted per session with these values: [14, 15]
+    ... with threshHigh at 0.4 x peak (38.0): [14, 16]
+    ... with threshHigh at 0.6 x peak (57.0): [14, 15]
+
+  CURL (2 session(s))
+    Rep peak     : 206 to 281 deg/s (median 249)
+    Rep period   : 2.10, 2.06 s
+    Longest rep in motion: 660 ms
+    threshHigh   = 124.6
+    threshLow    = 31.1
+    debounceMs   = 1040
+    grinderMs    = 990
+    grinderMin   = 20.8
+    Reps counted per session with these values: [15, 15]
+    ... with threshHigh at 0.4 x peak (99.7): [15, 15]
+    ... with threshHigh at 0.6 x peak (149.6): [15, 15]
+
+  LATERAL (2 session(s))
+    Rep peak     : 133 to 232 deg/s (median 197)
+    Rep period   : 2.08, 2.04 s
+    Longest rep in motion: 600 ms
+    threshHigh   = 98.4
+    threshLow    = 24.6
+    debounceMs   = 1030
+    grinderMs    = 900
+    grinderMin   = 16.4
+    Reps counted per session with these values: [15, 15]
+    ... with threshHigh at 0.4 x peak (78.7): [15, 15]
+    ... with threshHigh at 0.6 x peak (118.1): [15, 15]
+
+  OVERHEAD (2 session(s))
+    Rep peak     : 64 to 182 deg/s (median 128)
+    Rep period   : 1.78, 1.98 s
+    Longest rep in motion: 320 ms
+    threshHigh   = 64.1
+    threshLow    = 16.0
+    debounceMs   = 940
+    grinderMs    = 480
+    grinderMin   = 10.7
+    Reps counted per session with these values: [15, 16]
+    ... with threshHigh at 0.4 x peak (51.3): [15, 16]
+    ... with threshHigh at 0.6 x peak (77.0): [15, 16]
+
+  ROW (2 session(s))
+    Rep peak     : 39 to 138 deg/s (median 86)
+    Rep period   : 2.10, 1.88 s
+    Longest rep in motion: 370 ms
+    threshHigh   = 43.1
+    threshLow    = 10.8
+    debounceMs   = 1000
+    grinderMs    = 560
+    grinderMin   = 7.2
+    Reps counted per session with these values: [14, 15]
+    ... with threshHigh at 0.4 x peak (34.5): [16, 15]
+    ... with threshHigh at 0.6 x peak (53.6): [14, 15]
+
+  TRICEP (2 session(s))
+    Rep peak     : 191 to 298 deg/s (median 247)
+    Rep period   : 2.12, 2.28 s
+    Longest rep in motion: 810 ms
+    threshHigh   = 123.5
+    threshLow    = 30.9
+    debounceMs   = 1100
+    grinderMs    = 1220
+    grinderMin   = 20.6
+    Reps counted per session with these values: [15, 15]
+    ... with threshHigh at 0.4 x peak (98.8): [15, 15]
+    ... with threshHigh at 0.6 x peak (148.1): [15, 15]
+
+------------------------------------------------------------
+  FIRMWARE: paste into EXERCISES[] in esp32_rep_tracker.ino
+------------------------------------------------------------
+  { "BENCH",    "Bench Press",     47.5f, 11.9f, 1100, 760, 7.9f },
+  { "CURL",     "Bicep Curl",      124.6f, 31.1f, 1040, 990, 20.8f },
+  { "LATERAL",  "Lateral Raise",   98.4f, 24.6f, 1030, 900, 16.4f },
+  { "OVERHEAD", "Overhead Press",  64.1f, 16.0f, 940, 480, 10.7f },
+  { "ROW",      "Cable Row",       43.1f, 10.8f, 1000, 560, 7.2f },
+  { "TRICEP",   "Tricep Pushdown", 123.5f, 30.9f, 1100, 1220, 20.6f },
+
+------------------------------------------------------------
+  PYTHON: paste into EXERCISES in rep_detector.py
+------------------------------------------------------------
+    "BENCH":    ExerciseConfig("BENCH",    "Bench Press",     47.5, 11.9, 1100, 760, 7.9),
+    "CURL":     ExerciseConfig("CURL",     "Bicep Curl",      124.6, 31.1, 1040, 990, 20.8),
+    "LATERAL":  ExerciseConfig("LATERAL",  "Lateral Raise",   98.4, 24.6, 1030, 900, 16.4),
+    "OVERHEAD": ExerciseConfig("OVERHEAD", "Overhead Press",  64.1, 16.0, 940, 480, 10.7),
+    "ROW":      ExerciseConfig("ROW",      "Cable Row",       43.1, 10.8, 1000, 560, 7.2),
+    "TRICEP":   ExerciseConfig("TRICEP",   "Tricep Pushdown", 123.5, 30.9, 1100, 1220, 20.6),
+

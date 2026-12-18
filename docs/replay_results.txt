@@ -1,0 +1,113 @@
+
+  12 logged sessions from data/sessions
+
+1. Rep count per logged session (logging plan: sets of 15)
+
+  session             old  new   axis found (x, y, z)    share  old axis  angle
+  BENCH 18:49:38       41   14   (-0.98, +0.12, -0.18)     68%  Y           83°
+  BENCH 18:52:44       47   15   (-1.00, -0.02, -0.05)     75%  Y           89°
+  CURL 17:57:50        17   15   (+0.02, -0.13, -0.99)     97%  Z            8°
+  CURL 18:06:17        16   15   (-0.04, -0.07, -1.00)     97%  Z            5°
+  LATERAL 18:42:38     30   15   (+0.12, +0.19, +0.97)     92%  Z           13°
+  LATERAL 18:44:14     30   15   (+0.15, +0.33, +0.93)     91%  Z           22°
+  OVERHEAD 18:12:17    33   15   (-0.98, +0.15, -0.12)     81%  X           11°
+  OVERHEAD 18:41:35    32   16   (-0.97, +0.12, -0.22)     78%  X           14°
+  ROW 18:46:23         41   14   (-0.96, -0.27, -0.11)     76%  X           17°
+  ROW 18:48:02         43   15   (-0.96, -0.25, -0.10)     73%  X           16°
+  TRICEP 18:55:30      30   15   (-1.00, +0.03, +0.02)     96%  X            2°
+  TRICEP 18:58:02      30   15   (-1.00, -0.05, -0.06)     92%  X            5°
+
+  share: how much of the gyro signal lies along the found axis.
+  angle: between the found axis and the old hard-coded one.
+
+2. Same sessions, gyro samples rotated as if strapped on differently
+
+  R1: 90 deg about X
+  R2: 90 deg about Z
+  R3: 77 deg about (1,2,3)
+  R4: 143 deg about (-2,1,0.5)
+  R5: 215 deg about (0.3,-1,2)
+
+  session                  as logged   R1   R2   R3   R4   R5
+  BENCH 18:49:38     old          41   27   37   38   37   35
+                     new          14   14   14   14   14   14
+  BENCH 18:52:44     old          47   28   40   40   42   33
+                     new          15   15   15   15   15   15
+  CURL 17:57:50      old          17    1   17   17   17   16
+                     new          15   15   15   15   15   15
+  CURL 18:06:17      old          16    1   16   16   16   15
+                     new          15   15   15   15   15   15
+  LATERAL 18:42:38   old          30   19   30   30   30   28
+                     new          15   15   15   15   15   15
+  LATERAL 18:44:14   old          30   26   30   30   30   24
+                     new          15   15   15   15   15   15
+  OVERHEAD 18:12:17  old          33   33   29   23   30   28
+                     new          15   15   15   15   15   15
+  OVERHEAD 18:41:35  old          32   32   28   31   32   31
+                     new          16   16   16   16   16   16
+  ROW 18:46:23       old          41   41   36   35   34   35
+                     new          14   14   14   14   14   14
+  ROW 18:48:02       old          43   43   42   38   38   38
+                     new          15   15   15   15   15   15
+  TRICEP 18:55:30    old          30   30   26   30   30   31
+                     new          15   15   15   15   15   15
+  TRICEP 18:58:02    old          30   30   27   31   31   30
+                     new          15   15   15   15   15   15
+
+  Rotated runs where the count differs from the unrotated run:
+    old: 38 of 60
+    new: 0 of 60
+
+3. Thresholds from one session, counted on the other session
+
+  thresholds from    counted on          reps
+  BENCH 18:49:38     BENCH 18:52:44        15
+  BENCH 18:52:44     BENCH 18:49:38        14
+  CURL 17:57:50      CURL 18:06:17         15
+  CURL 18:06:17      CURL 17:57:50         15
+  LATERAL 18:42:38   LATERAL 18:44:14      15
+  LATERAL 18:44:14   LATERAL 18:42:38      15
+  OVERHEAD 18:12:17  OVERHEAD 18:41:35     16
+  OVERHEAD 18:41:35  OVERHEAD 18:12:17     15
+  ROW 18:46:23       ROW 18:48:02          15
+  ROW 18:48:02       ROW 18:46:23          14
+  TRICEP 18:55:30    TRICEP 18:58:02       15
+  TRICEP 18:58:02    TRICEP 18:55:30       15
+
+4. Single precision, and bias removal switched off
+
+  session              new  float32  no bias removal
+  BENCH 18:49:38        14       14               14
+  BENCH 18:52:44        15       15               14
+  CURL 17:57:50         15       15               15
+  CURL 18:06:17         15       15               15
+  LATERAL 18:42:38      15       15               15
+  LATERAL 18:44:14      15       15               15
+  OVERHEAD 18:12:17     15       15               15
+  OVERHEAD 18:41:35     16       16               16
+  ROW 18:46:23          14       14               14
+  ROW 18:48:02          15       15               15
+  TRICEP 18:55:30       15       15               15
+  TRICEP 18:58:02       15       15               15
+
+5. Set started part-way through the log (seconds skipped)
+
+  session               0 s   1 s   2 s   3 s   4 s   5 s   6 s
+  BENCH 18:49:38         14    14    13    13    13    12    12
+  BENCH 18:52:44         15    15    14    14    13    13    12
+  CURL 17:57:50          15    15    15    15    15    14    14
+  CURL 18:06:17          15    15    15    14    14    14    13
+  LATERAL 18:42:38       15    15    15    14    14    14    13
+  LATERAL 18:44:14       15    15    14    14    13    13    12
+  OVERHEAD 18:12:17      15    15    15    14    14    13    13
+  OVERHEAD 18:41:35      16    16    16    15    14    14    15
+  ROW 18:46:23           14    14    17    13    16    15    14
+  ROW 18:48:02           15    15    14    14    13    15    12
+  TRICEP 18:55:30        15    15    15    14    14    13    13
+  TRICEP 18:58:02        15    15    15    14    14    14    13
+
+  A rep takes about 2 s in these logs, so the count should fall by
+  about one for every 2 s skipped and never rise.
+
+  Saved ..\docs\projected_rep.png
+

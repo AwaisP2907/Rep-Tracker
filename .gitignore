@@ -14,8 +14,12 @@ venv/
 # Secrets
 .env
 
-# Session data
+# Session data. The logged sessions used by bridge/replay.py are kept.
 *.csv
+!data/sessions/*.csv
+
+# Build output of bridge/firmware_check.py
+bridge/firmware_check/build/
 
 # OS
 .DS_Store
